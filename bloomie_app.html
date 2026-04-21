@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>BLOOMIE — 국내 최초 커스텀 꽃다발 서비스</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500;600&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, #root { height: 100%; }
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: #e8e4df;
+    -webkit-font-smoothing: antialiased;
+    word-break: keep-all;
+    overflow-x: hidden;
+  }
+  ::-webkit-scrollbar { width: 0; height: 0; }
+  button { font-family: 'Noto Sans KR', sans-serif; cursor: pointer; border: none; }
+  input, textarea { font-family: 'Noto Sans KR', sans-serif; outline: none; }
+  textarea { resize: none; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeIn  { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes float   { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+  @keyframes bloom   {
+    0%   { transform: scale(.65) rotate(-8deg); opacity: 0; }
+    65%  { transform: scale(1.08) rotate(2deg); opacity: 1; }
+    100% { transform: scale(1) rotate(0); }
+  }
+  @keyframes shimmer {
+    0%   { background-position: -600px 0; }
+    100% { background-position:  600px 0; }
+  }
+  @keyframes popBadge {
+    0%   { transform: scale(0); opacity: 0; }
+    70%  { transform: scale(1.15); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .fu  { animation: fadeUp .42s ease both; }
+  .fu1 { animation: fadeUp .42s .08s ease both; }
+  .fu2 { animation: fadeUp .42s .18s ease both; }
+  .fu3 { animation: fadeUp .42s .30s ease both; }
+  .fu4 { animation: fadeUp .42s .44s ease both; }
+  .bloom      { animation: bloom .55s cubic-bezier(.34,1.56,.64,1) both; }
+  .float      { animation: float 3.4s ease-in-out infinite; }
+  .page-enter { animation: fadeIn .28s ease both; }
+  .shimmer {
+    background: linear-gradient(90deg, #eee9e3 25%, #e3ddd6 50%, #eee9e3 75%);
+    background-size: 1200px 100%;
+    animation: shimmer 1.8s infinite linear;
+  }
+  .tap            { transition: transform .13s; }
+  .tap:active     { transform: scale(.96); }
+  .pop            { animation: popBadge .35s cubic-bezier(.34,1.56,.64,1) both; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+/* ── Design Tokens ──────────────────────────────────────────────────────── */
+const T = {
+  cream:"#faf8f5", warm:"#fffcf9",
+  mint:"#b5dbd4", mintLight:"#d6eeea", mintDark:"#7ab5a8", sage:"#5a9a8a",
+  taupe:"#8b7355", taupeDark:"#6b5540",
+  text:"#2d2420", mid:"#6b5a54", light:"#9a8880",
+  border:"#e8e3dd", card:"#fff",
+  sh:"0 2px 14px rgba(45,36,32,.06)", shMd:"0 6px 26px rgba(45,36,32,.1)",
+  r:"16px", rS:"10px", rL:"22px",
+};
+
+/* ── SVG Logo ───────────────────────────────────────────────────────────── */
+function BloomieIcon({ size = 72 }) {
+  const petals = (cx, cy, r, n, rx, ry, fill) =>
+    Array.from({ length: n }, (_, i) => {
+      const a = i * (360 / n) * Math.PI / 180;
+      const px = cx + r * Math.cos(a), py = cy + r * Math.sin(a);
+      return <ellipse key={i} cx={px} cy={py} rx={rx} ry={ry} fill={fill}
+               transform={`rotate(${i*(360/n)},${px},${py})`}/>;
+    });
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" fill="none">
+      <rect x="31" y="54" width="38" height="40" rx="3" fill="#b5dbd4"/>
+      <circle cx="50" cy="43" r="30" fill="#b5dbd4"/>
+      <path d="M29 92 L43 46 L57 46 L71 92 Q50 100 29 92Z" fill="#edeaf4" stroke="#d4d0e0" strokeWidth="0.6"/>
+      <path d="M40 92 L50 48 L60 92Z" fill="#f5f2f8"/>
+      <path d="M43 46 L50 49" stroke="#ccc8d8" strokeWidth="0.7"/>
+      <path d="M57 46 L50 49" stroke="#ccc8d8" strokeWidth="0.7"/>
+      <path d="M44 63 Q37 56 29 60 Q34 68 44 65Z" fill="#7aaa80" opacity="0.95"/>
+      <path d="M56 63 Q63 56 71 60 Q66 68 56 65Z" fill="#7aaa80" opacity="0.95"/>
+      <path d="M42 60 Q39 52 33 54 Q36 62 42 61Z" fill="#8ab888" opacity="0.7"/>
+      <path d="M58 60 Q61 52 67 54 Q64 62 58 61Z" fill="#8ab888" opacity="0.7"/>
+      {petals(37,55,7,10,2,4.8,"#e8e298")}
+      <circle cx="37" cy="55" r="4.8" fill="#8b5e3c"/>
+      <circle cx="37" cy="55" r="2.4" fill="#7a5230" opacity="0.6"/>
+      {petals(63,55,7,10,2,4.8,"#e0d888")}
+      <circle cx="63" cy="55" r="4.8" fill="#8b5e3c"/>
+      <circle cx="63" cy="55" r="2.4" fill="#7a5230" opacity="0.6"/>
+      {petals(50,43,9.5,12,2.6,6,"#ecec9e")}
+      <circle cx="50" cy="43" r="6" fill="#8b5e3c"/>
+      <circle cx="50" cy="43" r="3" fill="#7a5230" opacity="0.6"/>
+      <path d="M45 89 C39 82 32 85 34 90 C36 95 45 93 45 89Z" fill="#d8d4c8" stroke="#c8c4b8" strokeWidth="0.6"/>
+      <path d="M55 89 C61 82 68 85 66 90 C64 95 55 93 55 89Z" fill="#d8d4c8" stroke="#c8c4b8" strokeWidth="0.6"/>
+      <ellipse cx="50" cy="90" rx="4" ry="3.2" fill="#cac6ba"/>
+      <path d="M48 92 L44 99" stroke="#c4c0b4" strokeWidth="0.9" strokeLinecap="round"/>
+      <path d="M52 92 L56 99" stroke="#c4c0b4" strokeWidth="0.9" strokeLinecap="round"/>
+    </svg>
+  );
+}
+
+/* ── Mock Data ──────────────────────────────────────────────────────────── */
+const FLOWERS = [
+  {id:1,  name:"가든 로즈",    color:"블러쉬 핑크",   price:4500,  emoji:"🌹", bg:"linear-gradient(145deg,#fce4ec,#f8bbd0)"},
+  {id:2,  name:"피어니",       color:"소프트 화이트",  price:6000,  emoji:"🌸", bg:"linear-gradient(145deg,#fff0f5,#fce4ec)"},
+  {id:3,  name:"튤립",         color:"코랄",           price:3000,  emoji:"🌷", bg:"linear-gradient(145deg,#ffe0d6,#ffccbc)"},
+  {id:4,  name:"해바라기",     color:"골든 옐로우",    price:2500,  emoji:"🌻", bg:"linear-gradient(145deg,#fff8e1,#ffecb3)"},
+  {id:5,  name:"라벤더",       color:"퍼플 미스트",    price:3500,  emoji:"💐", bg:"linear-gradient(145deg,#f3e5f5,#e1bee7)"},
+  {id:6,  name:"백합",         color:"아이보리",       price:4000,  emoji:"🌼", bg:"linear-gradient(145deg,#fffde7,#fff9c4)"},
+  {id:7,  name:"안개꽃",       color:"퓨어 화이트",    price:2000,  emoji:"🤍", bg:"linear-gradient(145deg,#fafafa,#f0f0f0)"},
+  {id:8,  name:"라넌큘러스",   color:"샴페인",         price:5500,  emoji:"🌾", bg:"linear-gradient(145deg,#fff3e0,#ffe0b2)"},
+  {id:9,  name:"달리아",       color:"딥 크림슨",      price:5000,  emoji:"🌺", bg:"linear-gradient(145deg,#ffebee,#ffcdd2)"},
+  {id:10, name:"수국",         color:"더스티 블루",    price:4500,  emoji:"💙", bg:"linear-gradient(145deg,#e3f2fd,#bbdefb)"},
+  {id:11, name:"프리지아",     color:"레몬 옐로우",    price:3000,  emoji:"🌿", bg:"linear-gradient(145deg,#f9fbe7,#f0f4c3)"},
+  {id:12, name:"아이리스",     color:"바이올렛",       price:3500,  emoji:"🪻", bg:"linear-gradient(145deg,#ede7f6,#d1c4e9)"},
+];
+
+const BOUQUETS = [
+  {id:1, name:"가든 로맨스",      style:"풍성 & 레이어드",   mood:"로맨틱",     price:68000, bg:"linear-gradient(155deg,#d4ede9,#b5dbd4 45%,#d4ede9)", emoji:["🌸","🌹","🤍"], desc:"풍성한 정원에서 영감을 받은 낭만적인 꽃다발"},
+  {id:2, name:"모던 미니멀",      style:"클린 & 구조적",     mood:"컨템퍼러리",  price:55000, bg:"linear-gradient(155deg,#fff8f0,#ffe0cc 45%,#fff0e8)", emoji:["🌷","🌾","🌿"], desc:"깔끔한 라인과 여백의 미를 살린 현대적 스타일"},
+  {id:3, name:"빈티지 노스탤지아",style:"소프트 & 드리미",   mood:"노스탤직",   price:75000, bg:"linear-gradient(155deg,#e8f0ee,#c8ddd8 45%,#e8f0ee)", emoji:["🌹","💐","🌸"], desc:"은은한 톤의 꽃들이 흘러내리듯 배치된 클래식 부케"},
+  {id:4, name:"와일드 메도우",    style:"자유 & 내추럴",     mood:"내추럴",     price:52000, bg:"linear-gradient(155deg,#f0f4c3,#dcedc8 45%,#e8f5e9)", emoji:["🌻","💐","🌾"], desc:"들판에서 꺾어온 듯 자연스럽고 생동감 넘치는 부케"},
+  {id:5, name:"럭스 모노크롬",    style:"볼드 & 리파인드",   mood:"럭셔리",     price:88000, bg:"linear-gradient(155deg,#c8ddd8,#9fbfb8 45%,#c8ddd8)", emoji:["🌺","🌹","💮"], desc:"단일 색조로 강렬한 시각적 임팩트를 주는 고급 부케"},
+];
+
+const ACCENTS = [
+  {id:1, name:"안개꽃",     desc:"부드럽고 섬세한 분위기",  price:2000, emoji:"🤍", bg:"linear-gradient(145deg,#fafafa,#f0f0f0)"},
+  {id:2, name:"유칼립투스", desc:"그린한 자연의 싱그러움",   price:1500, emoji:"🌿", bg:"linear-gradient(145deg,#e8f5e9,#c8e6c9)"},
+  {id:3, name:"그린잎",     desc:"볼륨감과 자연스러운 연출", price:1000, emoji:"🍃", bg:"linear-gradient(145deg,#f1f8e9,#dcedc8)"},
+  {id:4, name:"포인트 꽃",  desc:"화려한 포인트로 강조",    price:3000, emoji:"🌺", bg:"linear-gradient(145deg,#ffebee,#ffcdd2)"},
+  {id:5, name:"리모늄",     desc:"우아한 퍼플 포인트",      price:1500, emoji:"💜", bg:"linear-gradient(145deg,#ede7f6,#d1c4e9)"},
+  {id:6, name:"솔리다고",   desc:"골드빛 포인트 연출",      price:2000, emoji:"✨", bg:"linear-gradient(145deg,#fff8e1,#ffecb3)"},
+];
+
+const WRAPS = [
+  {id:1, name:"코튼 거즈",   desc:"부드럽고 자연스러운",  price:0,    color:"#e8ddd4", bdr:"#c9b9ac"},
+  {id:2, name:"크라프트지",  desc:"러스틱, 친환경적",     price:1000, color:"#d4a96a", bdr:"#b8905a"},
+  {id:3, name:"실크 오간자", desc:"시스루, 럭셔리한",     price:3000, color:"#b5dbd4", bdr:"#7ab5a8"},
+  {id:4, name:"벨벳 매트",   desc:"풍성하고 프리미엄한",  price:3500, color:"#ce93d8", bdr:"#b07abf"},
+  {id:5, name:"린넨 랩",     desc:"미니멀, 아티산 감성",  price:1500, color:"#e8d5b7", bdr:"#c4b090"},
+];
+
+const RIBBONS = [
+  {id:1, name:"민트 새틴",      price:0,    color:"#b5dbd4", bdr:"#7ab5a8"},
+  {id:2, name:"아이보리 레이스", price:1000, color:"#fff8dc", bdr:"#e8dca0"},
+  {id:3, name:"더스티 로즈",    price:500,  color:"#d4a0b0", bdr:"#b88090"},
+  {id:4, name:"세이지 그린",    price:500,  color:"#a8c8a0", bdr:"#80a878"},
+  {id:5, name:"샴페인 골드",    price:1500, color:"#c9a96e", bdr:"#a89058"},
+  {id:6, name:"펄 화이트",      price:0,    color:"#f5f0e8", bdr:"#d8d0c0"},
+];
+
+const fmt = n => `₩${n.toLocaleString()}`;
+const aSum = arr => arr.reduce((s, a) => s + a.price * a.qty, 0);
+
+/* ── AppHeader ──────────────────────────────────────────────────────────── */
+function AppHeader({ subtitle, onBack }) {
+  return (
+    <div style={{position:"sticky",top:0,zIndex:200,background:"rgba(250,248,245,.96)",backdropFilter:"blur(16px)",borderBottom:`1px solid ${T.border}`}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",height:54,padding:"0 18px"}}>
+        {onBack
+          ? <button onClick={onBack} className="tap" style={{width:34,height:34,borderRadius:"50%",border:`1px solid ${T.border}`,background:T.card,color:T.text,fontSize:16,display:"flex",alignItems:"center",justifyContent:"center"}}>←</button>
+          : <div style={{width:34}}/>
+        }
+        <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:2}}>
+          <div style={{display:"flex",alignItems:"center",gap:8}}>
+            <BloomieIcon size={32}/>
+            <span style={{fontFamily:"Cormorant Garamond,serif",fontSize:20,fontWeight:500,color:T.taupe,letterSpacing:"4px"}}>BLOOMIE</span>
+          </div>
+          {subtitle && <div style={{fontSize:9,color:T.light,letterSpacing:".05em"}}>{subtitle}</div>}
+        </div>
+        <div style={{width:34}}/>
+      </div>
+    </div>
+  );
+}
+
+/* ── StepProgress ───────────────────────────────────────────────────────── */
+function StepProgress({ current }) {
+  const steps = ["꽃 선택","미리보기","꾸밈꽃","포장·리본","메시지","주문"];
+  return (
+    <div style={{background:T.warm,borderBottom:`1px solid ${T.border}`,padding:"10px 10px 8px"}}>
+      <div style={{display:"flex",alignItems:"flex-start",minWidth:340}}>
+        {steps.map((s,i) => (
+          <div key={i} style={{display:"flex",alignItems:"center",flex:1}}>
+            <div style={{display:"flex",flexDirection:"column",alignItems:"center",flex:1}}>
+              <div style={{width:20,height:20,borderRadius:"50%",background:i<current?T.sage:i===current?T.mintDark:T.border,border:i===current?`2px solid ${T.sage}`:"2px solid transparent",display:"flex",alignItems:"center",justifyContent:"center",fontSize:8.5,fontWeight:700,color:i<=current?"#fff":T.light,transition:"all .3s",flexShrink:0}}>
+                {i < current ? "✓" : i+1}
+              </div>
+              <div style={{fontSize:7.5,marginTop:3,color:i<=current?T.mintDark:T.light,fontWeight:i===current?600:400,whiteSpace:"nowrap"}}>{s}</div>
+            </div>
+            {i < steps.length-1 && <div style={{height:1.5,flex:0,width:8,flexShrink:0,background:i<current?T.mintDark:T.border,marginBottom:14,transition:"background .3s"}}/>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ── BottomCTA ──────────────────────────────────────────────────────────── */
+function BottomCTA({ label, onClick, disabled, total }) {
+  return (
+    <div style={{position:"sticky",bottom:0,zIndex:100,background:"rgba(250,248,245,.97)",backdropFilter:"blur(14px)",borderTop:`1px solid ${T.border}`,padding:"10px 18px 22px"}}>
+      {total != null && (
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+          <span style={{fontSize:11,color:T.light}}>현재 총 금액</span>
+          <span style={{fontFamily:"Noto Serif KR,serif",fontSize:17,fontWeight:500,color:T.taupe}}>{fmt(total)}</span>
+        </div>
+      )}
+      <button onClick={onClick} disabled={disabled} className={disabled?"":"tap"} style={{width:"100%",height:50,borderRadius:25,border:"none",background:disabled?T.border:`linear-gradient(135deg,${T.mintDark},${T.sage})`,color:disabled?T.light:"#fff",fontSize:14,fontWeight:600,letterSpacing:".03em",boxShadow:disabled?"none":`0 5px 20px rgba(90,154,138,.35)`,transition:"all .2s"}}>
+        {label}
+      </button>
+    </div>
+  );
+}
+
+/* ── FlowerCard ─────────────────────────────────────────────────────────── */
+function FlowerCard({ flower, qty, onAdd, onRemove }) {
+  const sel = qty > 0;
+  return (
+    <div className="tap" style={{background:T.card,borderRadius:T.r,border:sel?`2px solid ${T.mintDark}`:"2px solid transparent",boxShadow:sel?`0 4px 18px rgba(122,181,168,.25)`:T.sh,overflow:"hidden",transition:"all .25s"}}>
+      <div style={{height:100,background:flower.bg,display:"flex",alignItems:"center",justifyContent:"center",fontSize:38,position:"relative"}}>
+        <span style={{filter:"drop-shadow(0 3px 6px rgba(0,0,0,.1))"}}>{flower.emoji}</span>
+        {sel && <div className="pop" style={{position:"absolute",top:7,right:7,width:19,height:19,borderRadius:"50%",background:T.mintDark,display:"flex",alignItems:"center",justifyContent:"center",fontSize:9.5,color:"#fff",fontWeight:700}}>{qty}</div>}
+      </div>
+      <div style={{padding:"9px 10px 11px"}}>
+        <div style={{fontFamily:"Noto Serif KR,serif",fontSize:12.5,fontWeight:500,color:T.text,lineHeight:1.2}}>{flower.name}</div>
+        <div style={{fontSize:9.5,color:T.light,marginTop:2,marginBottom:6}}>{flower.color}</div>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+          <span style={{fontSize:12,fontWeight:600,color:T.taupe}}>{fmt(flower.price)}</span>
+          {qty === 0
+            ? <button onClick={()=>onAdd(flower)} className="tap" style={{height:24,paddingInline:10,borderRadius:12,border:`1.5px solid ${T.mintDark}`,background:"transparent",color:T.mintDark,fontSize:10.5,fontWeight:600}}>추가</button>
+            : <div style={{display:"flex",alignItems:"center",gap:5}}>
+                <button onClick={()=>onRemove(flower.id)} className="tap" style={{width:22,height:22,borderRadius:"50%",border:`1px solid ${T.border}`,background:T.card,color:T.text,fontSize:14,display:"flex",alignItems:"center",justifyContent:"center",lineHeight:1}}>−</button>
+                <span style={{fontSize:13,fontWeight:700,minWidth:14,textAlign:"center",color:T.mintDark}}>{qty}</span>
+                <button onClick={()=>onAdd(flower)} className="tap" style={{width:22,height:22,borderRadius:"50%",border:`1.5px solid ${T.mintDark}`,background:T.mintDark,color:"#fff",fontSize:14,display:"flex",alignItems:"center",justifyContent:"center",lineHeight:1}}>+</button>
+              </div>
+          }
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── BouquetMiniPreview ─────────────────────────────────────────────────── */
+function BouquetMiniPreview({ bouquet, flowers, accents }) {
+  if (!bouquet) return null;
+  const as = aSum(accents || []);
+  return (
+    <div style={{margin:"12px 16px 6px",borderRadius:T.r,overflow:"hidden",background:bouquet.bg,padding:"14px 16px",display:"flex",gap:14,alignItems:"center",boxShadow:T.shMd}}>
+      <div style={{display:"flex",alignItems:"flex-end",flexShrink:0}}>
+        {bouquet.emoji.slice(0,3).map((e,i) => <span key={i} style={{fontSize:i===1?32:22,display:"inline-block",marginLeft:i>0?-5:0,filter:"drop-shadow(0 3px 6px rgba(0,0,0,.1))"}}>{e}</span>)}
+      </div>
+      <div style={{flex:1,minWidth:0}}>
+        <div style={{fontFamily:"Noto Serif KR,serif",fontSize:14,fontWeight:500,color:T.text,marginBottom:2}}>{bouquet.name}</div>
+        <div style={{fontSize:10.5,color:T.mid,lineHeight:1.5}}>
+          {flowers?.map(f=>f.name).slice(0,2).join(", ")}{flowers?.length>2?` 외 ${flowers.length-2}종`:""}
+        </div>
+        {accents?.length>0 && <div style={{fontSize:10,color:T.mintDark,marginTop:3}}>✦ {accents.map(a=>a.name).join(" · ")}</div>}
+      </div>
+      <div style={{textAlign:"right",flexShrink:0}}>
+        <div style={{fontFamily:"Noto Serif KR,serif",fontSize:15,fontWeight:500,color:T.taupe}}>{fmt(bouquet.price)}</div>
+        {as>0 && <div style={{fontSize:10,color:T.mintDark,marginTop:2}}>+{fmt(as)}</div>}
+      </div>
+    </div>
+  );
+}
+
+/* ── BouquetPreviewCard ─────────────────────────────────────────────────── */
+function BouquetPreviewCard({ b, selected, onSelect, delay }) {
+  return (
+    <div className="tap fu" style={{animationDelay:`${delay}s`,background:T.card,borderRadius:T.rL,border:selected?`2.5px solid ${T.mintDark}`:"2.5px solid transparent",boxShadow:selected?`0 8px 28px rgba(122,181,168,.3)`:T.sh,overflow:"hidden",transition:"all .3s"}} onClick={()=>onSelect(b)}>
+      <div style={{height:165,background:b.bg,display:"flex",alignItems:"center",justifyContent:"center",position:"relative"}}>
+        <div style={{display:"flex",alignItems:"flex-end",filter:"drop-shadow(0 8px 16px rgba(0,0,0,.1))"}}>
+          {b.emoji.map((e,i) => <span key={i} style={{fontSize:38,display:"inline-block",transform:i===1?"scale(1.32)":i===0?"rotate(-15deg) translateY(4px)":"rotate(15deg) translateY(4px)",marginLeft:i>0?-9:0}}>{e}</span>)}
+        </div>
+        <div style={{position:"absolute",top:10,left:10,background:"rgba(255,255,255,.9)",backdropFilter:"blur(8px)",borderRadius:18,padding:"3px 10px",fontSize:9.5,fontWeight:600,color:T.mintDark}}>{b.mood}</div>
+        {selected && <div style={{position:"absolute",top:10,right:10,width:26,height:26,borderRadius:"50%",background:T.mintDark,display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontSize:12,fontWeight:700}}>✓</div>}
+      </div>
+      <div style={{padding:"13px 14px 12px"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:5}}>
+          <div>
+            <div style={{fontFamily:"Noto Serif KR,serif",fontSize:16,fontWeight:500,color:T.text}}>{b.name}</div>
+            <div style={{fontSize:10.5,color:T.light,marginTop:1}}>{b.style}</div>
+          </div>
+          <div style={{fontFamily:"Noto Serif KR,serif",fontSize:15,fontWeight:500,color:T.taupe,flexShrink:0,marginLeft:8}}>{fmt(b.price)}</div>
+        </div>
+        <div style={{fontSize:11.5,color:T.mid,lineHeight:1.55,marginBottom:11}}>{b.desc}</div>
+        <button onClick={e=>{e.stopPropagation();onSelect(b);}} className="tap" style={{width:"100%",height:36,borderRadius:18,border:selected?"none":`1.5px solid ${T.mintDark}`,background:selected?`linear-gradient(135deg,${T.mintDark},${T.sage})`:"transparent",color:selected?"#fff":T.mintDark,fontSize:12.5,fontWeight:600,transition:"all .2s"}}>
+          {selected ? "✓ 선택됨" : "이 디자인 선택하기"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ── AccentOptionCard ───────────────────────────────────────────────────── */
+function AccentOptionCard({ opt, qty, onAdd, onRemove }) {
+  const sel = qty > 0;
+  return (
+    <div className="tap" style={{background:T.card,borderRadius:T.r,border:sel?`2px solid ${T.mintDark}`:"1px solid "+T.border,padding:"13px 14px",display:"flex",alignItems:"center",gap:12,transition:"all .25s",boxShadow:sel?`0 4px 16px rgba(122,181,168,.2)`:T.sh}}>
+      <div style={{width:50,height:50,borderRadius:12,background:opt.bg,flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,position:"relative",boxShadow:"0 2px 8px rgba(0,0,0,.07)"}}>
+        {opt.emoji}
+        {sel && <div className="pop" style={{position:"absolute",top:-5,right:-5,width:17,height:17,borderRadius:"50%",background:T.mintDark,fontSize:8.5,color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700}}>{qty}</div>}
+      </div>
+      <div style={{flex:1,minWidth:0}}>
+        <div style={{fontSize:13.5,fontWeight:600,color:T.text}}>{opt.name}</div>
+        <div style={{fontSize:11,color:T.light,marginTop:2,lineHeight:1.4}}>{opt.desc}</div>
+        <div style={{fontSize:12.5,fontWeight:700,color:T.taupe,marginTop:5}}>+{fmt(opt.price)}</div>
+      </div>
+      <div style={{flexShrink:0}}>
+        {qty === 0
+          ? <button onClick={()=>onAdd(opt)} className="tap" style={{width:36,height:36,borderRadius:"50%",border:`1.5px solid ${T.mintDark}`,background:"transparent",color:T.mintDark,fontSize:20,display:"flex",alignItems:"center",justifyContent:"center"}}>+</button>
+          : <div style={{display:"flex",alignItems:"center",gap:7}}>
+              <button onClick={()=>onRemove(opt.id)} className="tap" style={{width:30,height:30,borderRadius:"50%",border:`1px solid ${T.border}`,background:T.card,color:T.text,fontSize:15,display:"flex",alignItems:"center",justifyContent:"center",lineHeight:1}}>−</button>
+              <span style={{fontSize:14,fontWeight:700,minWidth:18,textAlign:"center",color:T.mintDark}}>{qty}</span>
+              <button onClick={()=>onAdd(opt)} className="tap" style={{width:30,height:30,borderRadius:"50%",border:`1.5px solid ${T.mintDark}`,background:T.mintDark,color:"#fff",fontSize:15,display:"flex",alignItems:"center",justifyContent:"center",lineHeight:1}}>+</button>
+            </div>
+        }
+      </div>
+    </div>
+  );
+}
+
+function WrapCard({ opt, selected, onSelect }) {
+  return (
+    <div className="tap" onClick={()=>onSelect(opt)} style={{background:T.card,borderRadius:T.rS,border:selected?`2px solid ${T.mintDark}`:"2px solid transparent",padding:"10px 6px",boxShadow:selected?`0 4px 14px rgba(122,181,168,.2)`:T.sh,transition:"all .2s",display:"flex",flexDirection:"column",alignItems:"center",gap:6}}>
+      <div style={{width:40,height:40,borderRadius:T.rS,background:opt.color,border:`2px solid ${opt.bdr}`,boxShadow:"0 2px 5px rgba(0,0,0,.07)"}}/>
+      <div style={{textAlign:"center"}}>
+        <div style={{fontSize:9.5,fontWeight:600,color:T.text,lineHeight:1.3}}>{opt.name}</div>
+        <div style={{fontSize:8.5,color:T.light,marginTop:1}}>{opt.desc}</div>
+        <div style={{fontSize:9.5,color:T.taupe,fontWeight:600,marginTop:2}}>{opt.price===0?"무료":`+${fmt(opt.price)}`}</div>
+      </div>
+    </div>
+  );
+}
+
+function RibbonCard({ opt, selected, onSelect }) {
+  return (
+    <div className="tap" onClick={()=>onSelect(opt)} style={{background:T.card,borderRadius:T.rS,border:selected?`2px solid ${T.mintDark}`:"2px solid transparent",padding:"11px 8px",boxShadow:selected?`0 4px 14px rgba(122,181,168,.2)`:T.sh,transition:"all .2s",display:"flex",flexDirection:"column",alignItems:"center",gap:6}}>
+      <div style={{width:42,height:9,borderRadius:5,background:opt.color,border:`1.5px solid ${opt.bdr}`,boxShadow:"0 2px 4px rgba(0,0,0,.08)"}}/>
+      <div style={{textAlign:"center"}}>
+        <div style={{fontSize:10,fontWeight:600,color:T.text,lineHeight:1.3}}>{opt.name}</div>
+        <div style={{fontSize:9.5,color:T.taupe,fontWeight:600,marginTop:2}}>{opt.price===0?"무료":`+${fmt(opt.price)}`}</div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Loading ────────────────────────────────────────────────────────────── */
+function LoadingSection() {
+  const [step, setStep] = useState(0);
+  const msgs = ["선택하신 꽃을 분석하는 중…","색상 조화를 구성하는 중…","BLOOMIE 스타일을 디자인하는 중…","마지막 마무리를 더하는 중…"];
+  useEffect(()=>{ const id=setInterval(()=>setStep(s=>(s+1)%msgs.length),1400); return()=>clearInterval(id); },[]);
+  return (
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",minHeight:460,padding:"48px 28px",textAlign:"center"}}>
+      <div className="float" style={{marginBottom:22}}><BloomieIcon size={80}/></div>
+      <div style={{fontFamily:"Noto Serif KR,serif",fontSize:20,fontWeight:400,color:T.text,marginBottom:7}}>BLOOMIE가 꽃다발을 디자인하는 중</div>
+      <div style={{fontSize:12.5,color:T.light,marginBottom:28,minHeight:18}}>{msgs[step]}</div>
+      <div style={{width:180,height:3,background:T.border,borderRadius:2,overflow:"hidden"}}>
+        <div className="shimmer" style={{height:"100%",width:"70%",borderRadius:2}}/>
+      </div>
+      <div style={{width:"100%",marginTop:36,display:"flex",flexDirection:"column",gap:10}}>
+        {[1,2,3].map(i=><div key={i} className="shimmer" style={{height:88,borderRadius:T.r}}/>)}
+      </div>
+    </div>
+  );
+}
+
+const SLabel = ({children, sub}) => (
+  <div style={{marginBottom:12}}>
+    <div style={{fontFamily:"Noto Serif KR,serif",fontSize:18,fontWeight:500,color:T.text}}>{children}</div>
+    {sub && <div style={{fontSize:11.5,color:T.light,marginTop:3}}>{sub}</div>}
+  </div>
+);
+
+/* ══════════════════════════════════════════════════════════════════════════
+   PAGES
+══════════════════════════════════════════════════════════════════════════ */
+
+/* HOME */
+function HomePage({ onStart }) {
+  return (
+    <div style={{minHeight:"100vh",display:"flex",flexDirection:"column"}}>
+      <div style={{flex:1,background:`linear-gradient(170deg,${T.mintLight} 0%,#e4f2ef 35%,${T.cream} 100%)`,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"48px 28px 32px",textAlign:"center",position:"relative",overflow:"hidden"}}>
+        {[
+          {e:"🌸",s:{top:22,left:20,fontSize:22,opacity:.42,animation:"float 3.2s ease-in-out infinite"}},
+          {e:"🌻",s:{top:56,right:24,fontSize:18,opacity:.32,animation:"float 3.7s ease-in-out .5s infinite"}},
+          {e:"🌿",s:{bottom:90,left:32,fontSize:16,opacity:.28,animation:"float 4s ease-in-out 1s infinite"}},
+          {e:"🌷",s:{bottom:64,right:20,fontSize:20,opacity:.3,animation:"float 3s ease-in-out .3s infinite"}},
+        ].map((d,i)=><span key={i} style={{position:"absolute",...d.s}}>{d.e}</span>)}
+
+        <div className="bloom" style={{marginBottom:18,filter:`drop-shadow(0 12px 28px rgba(90,154,138,.22))`}}>
+          <BloomieIcon size={120}/>
+        </div>
+        <div className="fu1" style={{display:"flex",flexDirection:"column",alignItems:"center",gap:5,marginBottom:16}}>
+          <div style={{fontFamily:"Cormorant Garamond,serif",fontSize:40,fontWeight:500,color:T.taupe,letterSpacing:"10px",lineHeight:1}}>BLOOMIE</div>
+          <div style={{fontSize:11,color:T.light,letterSpacing:".14em"}}>블루미 · 국내 최초 커스텀 꽃다발 서비스</div>
+        </div>
+        <div className="fu2" style={{fontSize:14,color:T.mid,lineHeight:1.9,maxWidth:264,marginBottom:32}}>
+          내가 원하는 꽃을 직접 조합하고,<br/>완성된 꽃다발을 배송받는<br/>새로운 경험
+        </div>
+        <div className="fu2" style={{display:"flex",gap:8,marginBottom:32,flexWrap:"wrap",justifyContent:"center"}}>
+          {[["🌸","꽃 선택"],["✨","AI 추천"],["🎁","맞춤 포장"],["🚚","당일 배송"]].map(([ic,lb])=>(
+            <div key={lb} style={{display:"flex",alignItems:"center",gap:5,background:"rgba(255,255,255,.72)",backdropFilter:"blur(8px)",borderRadius:18,padding:"5px 12px",border:`1px solid rgba(122,181,168,.3)`}}>
+              <span style={{fontSize:13}}>{ic}</span>
+              <span style={{fontSize:11,fontWeight:500,color:T.mid}}>{lb}</span>
+            </div>
+          ))}
+        </div>
+        <button onClick={onStart} className="tap fu3" style={{height:52,paddingInline:50,borderRadius:26,border:"none",background:`linear-gradient(135deg,${T.mintDark},${T.sage})`,color:"#fff",fontSize:14,fontWeight:600,letterSpacing:".06em",boxShadow:`0 8px 32px rgba(90,154,138,.42)`}}>
+          꽃다발 만들기 ✦
+        </button>
+      </div>
+      <div style={{padding:"20px 18px 24px",background:T.warm}}>
+        <div style={{fontFamily:"Noto Serif KR,serif",fontSize:17,color:T.text,marginBottom:12}}>인기 스타일</div>
+        <div style={{display:"flex",gap:10,overflowX:"auto",paddingBottom:4}}>
+          {BOUQUETS.map(b=>(
+            <div key={b.id} className="tap" style={{width:110,flexShrink:0,borderRadius:T.r,height:90,background:b.bg,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:4}}>
+              <span style={{fontSize:22}}>{b.emoji[0]}</span>
+              <div style={{fontSize:9.5,fontWeight:600,color:T.text}}>{b.name}</div>
+              <div style={{fontSize:9,color:T.taupe,fontWeight:600}}>{fmt(b.price)}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* STEP 1 */
+function Step1({ sel, onAdd, onRemove, onNext }) {
+  const u = sel.length;
+  return (
+    <div style={{paddingBottom:8}}>
+      <div style={{padding:"14px 18px 10px"}}>
+        <div style={{fontFamily:"Noto Serif KR,serif",fontSize:20,color:T.text,marginBottom:3}}>꽃 선택하기</div>
+        <div style={{fontSize:12.5,color:T.light}}>최대 3가지 꽃으로 BLOOMIE 부케를 구성하세요</div>
+        <div style={{display:"flex",gap:5,marginTop:10}}>
+          {[1,2,3].map(i=><div key={i} style={{flex:1,height:2.5,borderRadius:2,background:i<=u?T.mintDark:T.border,transition:"background .3s"}}/>)}
+        </div>
+        <div style={{fontSize:10.5,color:u>=3?T.mintDark:T.light,marginTop:5,fontWeight:u>=3?600:400}}>
+          {u}/3 종류 선택됨{u>=3?" — 최대 선택 완료":""}
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,padding:"4px 14px"}}>
+        {FLOWERS.map(f=>{
+          const s=sel.find(x=>x.id===f.id);
+          return <FlowerCard key={f.id} flower={f} qty={s?.qty||0} onAdd={fl=>{if(u>=3&&!s)return;onAdd(fl);}} onRemove={onRemove}/>;
+        })}
+      </div>
+      {sel.length>0 && (
+        <div style={{margin:"10px 14px 0",background:"rgba(255,255,255,.95)",backdropFilter:"blur(12px)",borderRadius:T.r,border:`1px solid ${T.border}`,padding:"10px 14px",boxShadow:T.shMd}}>
+          <div style={{fontSize:9.5,color:T.light,marginBottom:7}}>선택된 꽃</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+            {sel.map(f=>(
+              <div key={f.id} style={{display:"flex",alignItems:"center",gap:5,background:T.cream,borderRadius:16,padding:"4px 10px 4px 6px",border:`1px solid ${T.border}`,fontSize:11}}>
+                <span style={{fontSize:15}}>{f.emoji}</span>
+                <span style={{color:T.mid}}>{f.name}</span>
+                <span style={{color:T.mintDark,fontWeight:700}}>×{f.qty}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <div style={{height:10}}/>
+      <BottomCTA label={u>=1?"꽃다발 미리보기 →":"꽃을 최소 1가지 선택해 주세요"} onClick={onNext} disabled={u<1}/>
+    </div>
+  );
+}
+
+/* STEP 2 */
+function Step2({ flowers, isGen, previews, sel, onSel, onNext }) {
+  return (
+    <div style={{paddingBottom:8}}>
+      <div style={{padding:"12px 18px 10px",borderBottom:`1px solid ${T.border}`}}>
+        <div style={{fontSize:9.5,color:T.light,letterSpacing:".04em",marginBottom:7}}>선택하신 꽃</div>
+        <div style={{display:"flex",gap:7,overflowX:"auto"}}>
+          {flowers.map(f=>(
+            <div key={f.id} style={{display:"flex",alignItems:"center",gap:5,background:T.warm,borderRadius:18,padding:"5px 11px 5px 7px",border:`1px solid ${T.border}`,flexShrink:0}}>
+              <span style={{fontSize:17}}>{f.emoji}</span>
+              <div>
+                <div style={{fontSize:11.5,fontWeight:500,color:T.text}}>{f.name}</div>
+                <div style={{fontSize:9,color:T.light}}>×{f.qty}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {isGen ? <LoadingSection/> : (
+        <div style={{padding:"14px 14px 0"}}>
+          <div style={{fontFamily:"Noto Serif KR,serif",fontSize:20,color:T.text,marginBottom:3}}>BLOOMIE 추천 디자인</div>
+          <div style={{fontSize:12.5,color:T.light,marginBottom:13}}>마음에 드는 스타일을 선택해 주세요</div>
+          <div style={{background:"#f2faf8",border:`1px solid ${T.mintLight}`,borderRadius:T.rS,padding:"9px 12px",marginBottom:14,display:"flex",gap:7,alignItems:"flex-start"}}>
+            <span style={{fontSize:13,flexShrink:0}}>🌿</span>
+            <div style={{fontSize:10.5,color:T.mintDark,lineHeight:1.55}}>이미지는 디자인 참고용입니다. 선택하신 꽃으로 BLOOMIE 플로리스트가 직접 제작합니다.</div>
+          </div>
+          <div style={{display:"flex",flexDirection:"column",gap:14}}>
+            {previews.map((b,i)=><BouquetPreviewCard key={b.id} b={b} selected={sel?.id===b.id} onSelect={onSel} delay={i*.08}/>)}
+          </div>
+          <div style={{height:10}}/>
+        </div>
+      )}
+      {!isGen && <BottomCTA label={sel?"꾸밈꽃 선택하기 →":"디자인을 먼저 선택해 주세요"} onClick={onNext} disabled={!sel} total={sel?sel.price+5000:null}/>}
+    </div>
+  );
+}
+
+/* STEP 3 */
+function Step3({ bouquet, flowers, accents, onAdd, onRemove, onNext }) {
+  const as = aSum(accents);
+  return (
+    <div style={{paddingBottom:8}}>
+      <BouquetMiniPreview bouquet={bouquet} flowers={flowers} accents={[]}/>
+      <div style={{padding:"6px 18px 14px"}}>
+        <SLabel sub="부케를 더 풍성하고 특별하게 만들어보세요">꾸밈꽃 추가하기</SLabel>
+        <div style={{display:"inline-flex",alignItems:"center",gap:5,background:"#f2faf8",borderRadius:18,padding:"5px 12px",border:`1px solid ${T.mintLight}`}}>
+          <span style={{fontSize:12}}>💡</span>
+          <span style={{fontSize:10.5,color:T.mintDark}}>선택하지 않아도 다음 단계로 이동할 수 있어요</span>
+        </div>
+      </div>
+      {accents.length>0 && (
+        <div style={{margin:"0 14px 14px",background:"#f2faf8",borderRadius:T.rS,padding:"10px 14px",border:`1px solid ${T.mintLight}`}}>
+          <div style={{fontSize:10,color:T.mintDark,fontWeight:600,marginBottom:7}}>추가된 꾸밈꽃</div>
+          <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:8}}>
+            {accents.map(a=>(
+              <div key={a.id} style={{display:"flex",alignItems:"center",gap:4,background:T.card,borderRadius:14,padding:"3px 9px 3px 6px",border:`1px solid ${T.border}`,fontSize:11}}>
+                <span style={{fontSize:14}}>{a.emoji}</span><span>{a.name}</span><span style={{fontWeight:700,color:T.mintDark}}>×{a.qty}</span>
+              </div>
+            ))}
+          </div>
+          <div style={{display:"flex",justifyContent:"space-between",fontSize:12}}>
+            <span style={{color:T.mid}}>꾸밈꽃 추가 금액</span>
+            <span style={{fontWeight:700,color:T.taupe}}>+{fmt(as)}</span>
+          </div>
+        </div>
+      )}
+      <div style={{padding:"0 14px",display:"flex",flexDirection:"column",gap:9}}>
+        {ACCENTS.map((opt,i)=>{
+          const s=accents.find(a=>a.id===opt.id);
+          return <div key={opt.id} className="fu" style={{animationDelay:`${i*.05}s`}}><AccentOptionCard opt={opt} qty={s?.qty||0} onAdd={onAdd} onRemove={onRemove}/></div>;
+        })}
+      </div>
+      <div style={{height:10}}/>
+      <BottomCTA label="포장 선택하기 →" onClick={onNext} total={(bouquet?.price||0)+as+5000}/>
+    </div>
+  );
+}
+
+/* STEP 4 */
+function Step4({ bouquet, flowers, accents, wrap, ribbon, onWrap, onRibbon, onNext }) {
+  const as=aSum(accents), total=(bouquet?.price||0)+as+(wrap?.price||0)+(ribbon?.price||0)+5000;
+  return (
+    <div style={{paddingBottom:8}}>
+      <BouquetMiniPreview bouquet={bouquet} flowers={flowers} accents={accents}/>
+      <div style={{padding:"8px 14px 0",display:"flex",flexDirection:"column",gap:20}}>
+        <div>
+          <SLabel sub="부케를 감쌀 포장지를 선택하세요">포장지 선택</SLabel>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:8}}>
+            {WRAPS.map(w=><WrapCard key={w.id} opt={w} selected={wrap?.id===w.id} onSelect={onWrap}/>)}
+          </div>
+        </div>
+        <div>
+          <SLabel sub="포장을 마무리할 리본을 골라보세요">리본 선택</SLabel>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8}}>
+            {RIBBONS.map(r=><RibbonCard key={r.id} opt={r} selected={ribbon?.id===r.id} onSelect={onRibbon}/>)}
+          </div>
+        </div>
+        <div style={{display:"flex",gap:8}}>
+          {[{l:"포장지",v:wrap},{l:"리본",v:ribbon}].map(item=>(
+            <div key={item.l} style={{flex:1,background:T.card,borderRadius:T.rS,border:`1px solid ${T.border}`,padding:"10px 12px",display:"flex",alignItems:"center",gap:10}}>
+              {item.v?.color && <div style={{width:28,height:28,borderRadius:8,background:item.v.color,border:"2px solid rgba(0,0,0,.06)",flexShrink:0}}/>}
+              <div>
+                <div style={{fontSize:9.5,color:T.light}}>{item.l}</div>
+                <div style={{fontSize:12,fontWeight:600,color:T.text,marginTop:1}}>{item.v?.name||"선택 안함"}</div>
+                <div style={{fontSize:10,color:T.taupe,fontWeight:600,marginTop:1}}>{item.v?.price===0?"무료":item.v?.price?`+${fmt(item.v.price)}`:""}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{height:10}}/>
+      <BottomCTA label="메시지 작성하기 →" onClick={onNext} total={total}/>
+    </div>
+  );
+}
+
+/* STEP 5 */
+function Step5({ bouquet, flowers, accents, wrap, ribbon, msg, onMsg, onNext }) {
+  const as=aSum(accents), total=(bouquet?.price||0)+as+(wrap?.price||0)+(ribbon?.price||0)+5000;
+  return (
+    <div style={{paddingBottom:8}}>
+      <BouquetMiniPreview bouquet={bouquet} flowers={flowers} accents={accents}/>
+      <div style={{display:"flex",gap:6,margin:"6px 14px 14px"}}>
+        {[{l:"포장지",v:wrap},{l:"리본",v:ribbon}].map(item=>(
+          <div key={item.l} style={{flex:1,background:T.card,borderRadius:T.rS,border:`1px solid ${T.border}`,padding:"8px 12px",display:"flex",alignItems:"center",gap:8}}>
+            <div style={{width:22,height:22,borderRadius:6,background:item.v?.color||T.border,flexShrink:0}}/>
+            <div>
+              <div style={{fontSize:9,color:T.light}}>{item.l}</div>
+              <div style={{fontSize:11,fontWeight:600,color:T.text}}>{item.v?.name}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{padding:"0 14px",display:"flex",flexDirection:"column",gap:16}}>
+        <div>
+          <SLabel sub="마음을 담아 특별한 메시지를 전해보세요">메시지 카드 작성</SLabel>
+          <div style={{background:T.card,borderRadius:T.r,border:`1px solid ${T.border}`,overflow:"hidden",boxShadow:T.sh}}>
+            <div style={{background:`linear-gradient(135deg,${T.mintLight},#e4f2ef)`,padding:"12px 16px 10px",borderBottom:`1px solid ${T.border}`,display:"flex",alignItems:"center",gap:9}}>
+              <span style={{fontSize:18}}>💌</span>
+              <div>
+                <div style={{fontFamily:"Noto Serif KR,serif",fontSize:14,fontWeight:500,color:T.text}}>BLOOMIE 메시지 카드</div>
+                <div style={{fontSize:10,color:T.light}}>받는 분이 직접 읽게 되는 특별한 카드입니다</div>
+              </div>
+            </div>
+            <div style={{padding:"13px 14px"}}>
+              <textarea value={msg} onChange={e=>onMsg(e.target.value)} placeholder={"사랑하는 친구에게,\n\n세상 모든 기쁨과 아름다움이 함께하길 바라며…"} maxLength={200} rows={5} style={{width:"100%",border:"none",background:"transparent",fontSize:13,lineHeight:1.8,color:T.text}}/>
+              <div style={{textAlign:"right",fontSize:10,color:T.light,marginTop:5}}>{msg.length}/200자</div>
+            </div>
+          </div>
+        </div>
+        <div style={{background:T.warm,borderRadius:T.rS,border:`1px solid ${T.border}`,padding:"12px 14px"}}>
+          <div style={{fontSize:10.5,color:T.mid,fontWeight:600,marginBottom:7}}>✍️ 메시지 작성 팁</div>
+          {["받는 분의 이름을 먼저 적어보세요","특별한 날짜나 추억을 언급해보세요","짧고 진심 어린 메시지도 충분해요"].map((t,i)=>(
+            <div key={i} style={{fontSize:11,color:T.mid,lineHeight:1.65,marginBottom:2}}>• {t}</div>
+          ))}
+        </div>
+      </div>
+      <div style={{height:10}}/>
+      <BottomCTA label="주문하러 가기 →" onClick={onNext} total={total}/>
+    </div>
+  );
+}
+
+/* STEP 6 */
+function Step6({ bouquet, flowers, accents, wrap, ribbon, msg, info, onChange, onOrder }) {
+  const as=aSum(accents), wf=wrap?.price||0, rf=ribbon?.price||0, delivery=5000;
+  const total=(bouquet?.price||0)+as+wf+rf+delivery;
+  const fields=[
+    {key:"name",   label:"받는 분 성함",  type:"text", ph:"성함을 입력해 주세요"},
+    {key:"phone",  label:"연락처",         type:"tel",  ph:"010-0000-0000"},
+    {key:"address",label:"배송 주소",      type:"text", ph:"도로명 주소를 입력해 주세요"},
+    {key:"date",   label:"배송 희망일",    type:"date", ph:""},
+    {key:"note",   label:"특별 요청사항",  type:"text", ph:"예: 문 앞에 놓아주세요 (선택사항)"},
+  ];
+  return (
+    <div style={{paddingBottom:8}}>
+      <div style={{margin:"12px 14px",background:"linear-gradient(155deg,#f2faf8,#faf8f5)",borderRadius:T.r,border:`1px solid ${T.border}`,padding:14}}>
+        <div style={{fontFamily:"Noto Serif KR,serif",fontSize:15,fontWeight:500,color:T.text,marginBottom:10}}>주문 요약</div>
+        <div style={{display:"flex",gap:11,marginBottom:12}}>
+          <div style={{width:64,height:64,borderRadius:10,background:bouquet?.bg,display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,flexShrink:0}}>{bouquet?.emoji?.[0]}</div>
+          <div>
+            <div style={{fontFamily:"Noto Serif KR,serif",fontSize:15,fontWeight:500,color:T.text}}>{bouquet?.name}</div>
+            <div style={{fontSize:10.5,color:T.light,marginTop:2}}>{bouquet?.style}</div>
+            <div style={{fontSize:12,fontWeight:600,color:T.taupe,marginTop:4}}>{fmt(bouquet?.price||0)}</div>
+          </div>
+        </div>
+        <div style={{display:"flex",flexDirection:"column",gap:4,fontSize:11.5,color:T.mid,padding:"10px 0",borderTop:`1px solid ${T.border}`}}>
+          <div>🌸 꽃: {flowers.map(f=>f.name).join(", ")}</div>
+          {accents.length>0 && <div>✦ 꾸밈꽃: {accents.map(a=>`${a.name}×${a.qty}`).join(", ")}</div>}
+          <div>🎁 {wrap?.name} · 🎀 {ribbon?.name}</div>
+          {msg && <div>💌 "{msg.slice(0,40)}{msg.length>40?"…":""}"</div>}
+        </div>
+      </div>
+      <div style={{padding:"0 14px"}}>
+        <div style={{fontFamily:"Noto Serif KR,serif",fontSize:17,fontWeight:500,color:T.text,marginBottom:13}}>배송 정보</div>
+        <div style={{display:"flex",flexDirection:"column",gap:11}}>
+          {fields.map(f=>(
+            <div key={f.key}>
+              <div style={{fontSize:10,fontWeight:600,color:T.mid,letterSpacing:".04em",marginBottom:5}}>{f.label}</div>
+              <input type={f.type} value={info[f.key]} onChange={e=>onChange(f.key,e.target.value)} placeholder={f.ph}
+                style={{width:"100%",height:44,border:`1px solid ${T.border}`,borderRadius:T.rS,padding:"0 13px",fontSize:13.5,color:T.text,background:T.card,transition:"border-color .2s"}}
+                onFocus={e=>e.target.style.borderColor=T.mintDark}
+                onBlur={e=>e.target.style.borderColor=T.border}/>
+            </div>
+          ))}
+        </div>
+        <div style={{marginTop:20,background:T.card,borderRadius:T.r,border:`1px solid ${T.border}`,overflow:"hidden"}}>
+          <div style={{padding:"13px 14px 0",display:"flex",flexDirection:"column",gap:9}}>
+            {[
+              {l:"꽃다발",v:bouquet?.price||0},
+              {l:"꾸밈꽃",v:as,skip:as===0},
+              {l:"포장지",v:wf,free:!wf},
+              {l:"리본",v:rf,free:!rf},
+              {l:"배송비",v:delivery},
+            ].filter(r=>!r.skip).map(r=>(
+              <div key={r.l} style={{display:"flex",justifyContent:"space-between",fontSize:12.5,color:T.mid}}>
+                <span>{r.l}</span>
+                <span style={{fontWeight:500,color:r.free?T.light:T.text}}>{r.free?"무료":fmt(r.v)}</span>
+              </div>
+            ))}
+          </div>
+          <div style={{height:1,background:T.border,margin:"11px 14px 0"}}/>
+          <div style={{padding:"11px 14px",display:"flex",justifyContent:"space-between",alignItems:"baseline"}}>
+            <span style={{fontSize:13.5,fontWeight:600,color:T.text}}>총 결제금액</span>
+            <span style={{fontFamily:"Noto Serif KR,serif",fontSize:21,fontWeight:500,color:T.taupe}}>{fmt(total)}</span>
+          </div>
+        </div>
+        <div style={{display:"flex",justifyContent:"center",gap:12,padding:"14px 0",marginTop:4}}>
+          {["🔒 안전결제","🌿 친환경포장","🚚 당일배송","💯 만족보장"].map(s=><div key={s} style={{fontSize:9.5,color:T.light}}>{s}</div>)}
+        </div>
+      </div>
+      <BottomCTA label="BLOOMIE 주문 완료하기 ✦" onClick={onOrder}/>
+    </div>
+  );
+}
+
+/* CONFIRMATION */
+function DonePage({ orderId, bouquet, onHome }) {
+  return (
+    <div style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"32px 24px",textAlign:"center",background:`linear-gradient(170deg,${T.mintLight} 0%,#e4f2ef 35%,${T.cream} 100%)`}}>
+      <div className="bloom" style={{marginBottom:16,filter:`drop-shadow(0 12px 28px rgba(90,154,138,.28))`}}><BloomieIcon size={110}/></div>
+      <div style={{fontFamily:"Cormorant Garamond,serif",fontSize:15,fontWeight:500,color:T.taupe,letterSpacing:"6px",marginBottom:12}}>BLOOMIE</div>
+      <div style={{fontFamily:"Noto Serif KR,serif",fontSize:26,fontWeight:400,color:T.text,marginBottom:7}}>주문이 완료되었어요!</div>
+      <div style={{fontSize:13.5,color:T.mid,marginBottom:7}}>BLOOMIE 플로리스트가 정성을 담아 만들고 있습니다.</div>
+      <div style={{background:T.card,borderRadius:T.r,padding:"11px 28px",margin:"14px 0",border:`1px solid ${T.border}`,boxShadow:T.sh}}>
+        <div style={{fontSize:9.5,color:T.light,letterSpacing:".06em"}}>주문 번호</div>
+        <div style={{fontFamily:"Cormorant Garamond,serif",fontSize:22,color:T.taupe,fontWeight:500,marginTop:2}}>BL-{orderId}</div>
+      </div>
+      {bouquet && (
+        <div style={{display:"flex",alignItems:"center",gap:12,background:"rgba(255,255,255,.82)",borderRadius:T.r,padding:"12px 18px",marginBottom:20,border:`1px solid ${T.border}`}}>
+          <div style={{width:52,height:52,borderRadius:10,background:bouquet.bg,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22}}>{bouquet.emoji[0]}</div>
+          <div style={{textAlign:"left"}}>
+            <div style={{fontFamily:"Noto Serif KR,serif",fontSize:14,fontWeight:500,color:T.text}}>{bouquet.name}</div>
+            <div style={{fontSize:11,color:T.light}}>{bouquet.style}</div>
+          </div>
+        </div>
+      )}
+      <div style={{fontSize:12.5,color:T.light,lineHeight:1.85,marginBottom:32,maxWidth:272}}>
+        꽃다발이 출발하면 알림을 보내드릴게요.<br/>배송 예정: 주문 후 4~6시간 이내
+      </div>
+      <div style={{display:"flex",flexDirection:"column",gap:9,width:"100%",maxWidth:280}}>
+        <button onClick={onHome} className="tap" style={{height:50,borderRadius:25,border:"none",background:`linear-gradient(135deg,${T.mintDark},${T.sage})`,color:"#fff",fontSize:14,fontWeight:600,boxShadow:`0 5px 20px rgba(90,154,138,.38)`}}>🚚 배송 조회하기</button>
+        <button onClick={onHome} className="tap" style={{height:44,borderRadius:22,border:`1px solid ${T.border}`,background:"transparent",color:T.mid,fontSize:13,fontWeight:500}}>홈으로 돌아가기</button>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   APP ROOT
+══════════════════════════════════════════════════════════════════════════ */
+function App() {
+  const [page,    setPage]    = useState(0);
+  const [flowers, setFlowers] = useState([]);
+  const [isGen,   setIsGen]   = useState(false);
+  const [previews,setPreviews]= useState([]);
+  const [bouquet, setBouquet] = useState(null);
+  const [accents, setAccents] = useState([]);
+  const [wrap,    setWrap]    = useState(WRAPS[0]);
+  const [ribbon,  setRibbon]  = useState(RIBBONS[0]);
+  const [msg,     setMsg]     = useState("");
+  const [info,    setInfo]    = useState({name:"",phone:"",address:"",date:"",note:""});
+  const [orderId, setOrderId] = useState(null);
+
+  const addF = f => setFlowers(p=>{const e=p.find(x=>x.id===f.id);return e?p.map(x=>x.id===f.id?{...x,qty:x.qty+1}:x):[...p,{...f,qty:1}];});
+  const remF = id=> setFlowers(p=>{const e=p.find(x=>x.id===id);return e?.qty<=1?p.filter(x=>x.id!==id):p.map(x=>x.id===id?{...x,qty:x.qty-1}:x);});
+  const addA = o => setAccents(p=>{const e=p.find(a=>a.id===o.id);return e?p.map(a=>a.id===o.id?{...a,qty:a.qty+1}:a):[...p,{...o,qty:1}];});
+  const remA = id=> setAccents(p=>{const e=p.find(a=>a.id===id);return e?.qty<=1?p.filter(a=>a.id!==id):p.map(a=>a.id===id?{...a,qty:a.qty-1}:a);});
+
+  const gen = () => {
+    setPage(2); setIsGen(true);
+    setTimeout(()=>{ setPreviews(BOUQUETS); setIsGen(false); }, 3000);
+  };
+  const order = () => {
+    const id = Math.random().toString(36).substr(2,8).toUpperCase();
+    setOrderId(id); setPage(8);
+  };
+  const reset = () => {
+    setPage(0); setFlowers([]); setBouquet(null); setPreviews([]);
+    setAccents([]); setMsg(""); setWrap(WRAPS[0]); setRibbon(RIBBONS[0]);
+    setInfo({name:"",phone:"",address:"",date:"",note:""});
+  };
+
+  const stepMap = {1:0,2:1,3:2,4:3,5:4,6:5};
+  const headers = {
+    1:{sub:"STEP 1 · 꽃 선택",        back:()=>setPage(0)},
+    2:{sub:"STEP 2 · 부케 미리보기",   back:()=>setPage(1)},
+    3:{sub:"STEP 3 · 꾸밈꽃 추가",    back:()=>setPage(2)},
+    4:{sub:"STEP 4 · 포장·리본",      back:()=>setPage(3)},
+    5:{sub:"STEP 5 · 메시지 카드",    back:()=>setPage(4)},
+    6:{sub:"STEP 6 · 주문",           back:()=>setPage(5)},
+  };
+
+  return (
+    <div style={{background:"#e8e4df",minHeight:"100vh"}}>
+      <div style={{maxWidth:430,margin:"0 auto",minHeight:"100vh",background:T.cream,boxShadow:"0 0 48px rgba(0,0,0,.1)"}}>
+        {headers[page] && <AppHeader subtitle={headers[page].sub} onBack={headers[page].back}/>}
+        {page>=1 && page<=6 && <StepProgress current={stepMap[page]}/>}
+        <div className="page-enter" key={page}>
+          {page===0 && <HomePage onStart={()=>setPage(1)}/>}
+          {page===1 && <Step1 sel={flowers} onAdd={addF} onRemove={remF} onNext={gen}/>}
+          {page===2 && <Step2 flowers={flowers} isGen={isGen} previews={previews} sel={bouquet} onSel={setBouquet} onNext={()=>setPage(3)}/>}
+          {page===3 && <Step3 bouquet={bouquet} flowers={flowers} accents={accents} onAdd={addA} onRemove={remA} onNext={()=>setPage(4)}/>}
+          {page===4 && <Step4 bouquet={bouquet} flowers={flowers} accents={accents} wrap={wrap} ribbon={ribbon} onWrap={setWrap} onRibbon={setRibbon} onNext={()=>setPage(5)}/>}
+          {page===5 && <Step5 bouquet={bouquet} flowers={flowers} accents={accents} wrap={wrap} ribbon={ribbon} msg={msg} onMsg={setMsg} onNext={()=>setPage(6)}/>}
+          {page===6 && <Step6 bouquet={bouquet} flowers={flowers} accents={accents} wrap={wrap} ribbon={ribbon} msg={msg} info={info} onChange={(k,v)=>setInfo(p=>({...p,[k]:v}))} onOrder={order}/>}
+          {page===8 && <DonePage orderId={orderId} bouquet={bouquet} onHome={reset}/>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
