@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>SNACKBOX — 익명 사무실 간식 신청</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, #root { height: 100%; }
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: #ece7e0;
+    -webkit-font-smoothing: antialiased;
+    word-break: keep-all;
+    overflow-x: hidden;
+  }
+  ::-webkit-scrollbar { width: 0; height: 0; }
+  button { font-family: 'Noto Sans KR', sans-serif; cursor: pointer; border: none; background: none; }
+  input, textarea, select { font-family: 'Noto Sans KR', sans-serif; outline: none; }
+  textarea { resize: none; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to   { transform: translateY(0); }
+  }
+  @keyframes popIn {
+    0%   { transform: scale(0); opacity: 0; }
+    70%  { transform: scale(1.15); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes heartPop {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.45); }
+    100% { transform: scale(1); }
+  }
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-8deg); }
+    75% { transform: rotate(8deg); }
+  }
+  .fu  { animation: fadeUp .4s ease both; }
+  .fu1 { animation: fadeUp .4s .07s ease both; }
+  .fu2 { animation: fadeUp .4s .15s ease both; }
+  .fu3 { animation: fadeUp .4s .25s ease both; }
+  .page-enter { animation: fadeIn .25s ease both; }
+  .pop        { animation: popIn .35s cubic-bezier(.34,1.56,.64,1) both; }
+  .heart-pop  { animation: heartPop .35s ease both; }
+  .wiggle     { animation: wiggle .5s ease both; }
+  .sheet-up   { animation: slideUp .3s cubic-bezier(.32,.72,.24,1) both; }
+  .tap        { transition: transform .13s; }
+  .tap:active { transform: scale(.96); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useMemo } = React;
+
+/* ── Design Tokens ──────────────────────────────────────────────────────── */
+const T = {
+  bg:"#f7f4ef", card:"#fff",
+  amber:"#f5a623", amberLight:"#fdeecd", amberDark:"#d98c0f",
+  choco:"#6b4f3a", chocoDark:"#503a2a",
+  text:"#2e2620", mid:"#6f6156", light:"#a09184",
+  border:"#eae4dc", danger:"#d96548",
+  green:"#5a9a6e", greenLight:"#e2f0e6",
+  sh:"0 2px 14px rgba(46,38,32,.06)", shMd:"0 8px 28px rgba(46,38,32,.12)",
+  r:"16px", rS:"10px", rL:"22px",
+};
+
+/* ── Constants ──────────────────────────────────────────────────────────── */
+const CATEGORIES = [
+  { id:"all",    label:"전체",     emoji:"🍽️" },
+  { id:"snack",  label:"과자",     emoji:"🍪" },
+  { id:"drink",  label:"음료",     emoji:"🥤" },
+  { id:"fruit",  label:"과일",     emoji:"🍎" },
+  { id:"instant",label:"간편식",   emoji:"🍜" },
+  { id:"healthy",label:"건강간식", emoji:"🥜" },
+  { id:"etc",    label:"기타",     emoji:"✨" },
+];
+const catOf = id => CATEGORIES.find(c => c.id === id) || CATEGORIES[CATEGORIES.length-1];
+
+const ANON_NAMES = [
+  "배고픈 다람쥐","과자 요정","야근 전사","당 떨어진 판다","간식 헌터",
+  "탕비실 지박령","말차 애호가","젤리 마니아","커피 좀비","초코 홀릭",
+  "몰래 먹는 고양이","4시의 하이에나","칼퇴 희망자","점심 후 곰돌이","비밀 미식가",
+];
+
+const SEED = [
+  { id:"seed1", name:"허니버터칩", cat:"snack",  reason:"금요일엔 역시 이거죠... 다들 아시잖아요", votes:7, status:"open",    ts: Date.now() - 86400000*2, anon:"과자 요정" },
+  { id:"seed2", name:"제로콜라 (캔)", cat:"drink", reason:"탕비실 재고가 이틀을 못 버팁니다", votes:12, status:"ordered", ts: Date.now() - 86400000*4, anon:"커피 좀비" },
+  { id:"seed3", name:"방울토마토", cat:"fruit",  reason:"건강한 척이라도 하고 싶어요", votes:4, status:"open",   ts: Date.now() - 86400000*1, anon:"당 떨어진 판다" },
+  { id:"seed4", name:"프로틴바", cat:"healthy", reason:"", votes:3, status:"open", ts: Date.now() - 3600000*5, anon:"야근 전사" },
+];
+
+/* ── Storage ────────────────────────────────────────────────────────────── */
+const LS_KEY = "snackbox.v1";
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return { items: SEED, votedIds: [], myIds: [] };
+}
+function saveState(s) {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch (e) {}
+}
+
+/* ── Helpers ────────────────────────────────────────────────────────────── */
+function timeAgo(ts) {
+  const d = Date.now() - ts;
+  const m = Math.floor(d / 60000);
+  if (m < 1)  return "방금 전";
+  if (m < 60) return `${m}분 전`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}시간 전`;
+  return `${Math.floor(h / 24)}일 전`;
+}
+const randAnon = () => ANON_NAMES[Math.floor(Math.random() * ANON_NAMES.length)];
+const uid = () => "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ── Small Components ───────────────────────────────────────────────────── */
+function Header() {
+  return (
+    <div style={{
+      padding:"22px 20px 14px", display:"flex", alignItems:"center", gap:12,
+      background:`linear-gradient(160deg, ${T.amberLight}, ${T.bg})`,
+    }}>
+      <div className="wiggle" style={{
+        width:48, height:48, borderRadius:14, background:T.amber, display:"flex",
+        alignItems:"center", justifyContent:"center", fontSize:26,
+        boxShadow:"0 4px 14px rgba(245,166,35,.35)",
+      }}>🍿</div>
+      <div>
+        <div style={{fontSize:20, fontWeight:700, color:T.text, letterSpacing:"-.3px"}}>
+          SNACKBOX
+        </div>
+        <div style={{fontSize:12.5, color:T.mid, marginTop:1}}>
+          익명으로 간식 신청하고, 공감으로 밀어주세요 🤫
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CategoryChips({ active, onSelect }) {
+  return (
+    <div style={{
+      display:"flex", gap:8, overflowX:"auto", padding:"12px 20px 4px",
+      WebkitOverflowScrolling:"touch",
+    }}>
+      {CATEGORIES.map(c => {
+        const on = active === c.id;
+        return (
+          <button key={c.id} className="tap" onClick={() => onSelect(c.id)} style={{
+            flexShrink:0, padding:"8px 14px", borderRadius:999, fontSize:13.5, fontWeight:600,
+            background: on ? T.choco : T.card,
+            color: on ? "#fff" : T.mid,
+            border:`1px solid ${on ? T.choco : T.border}`,
+            boxShadow: on ? "0 4px 12px rgba(107,79,58,.25)" : "none",
+            transition:"all .15s",
+          }}>
+            {c.emoji} {c.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function SortToggle({ sort, onSort }) {
+  const opts = [["hot","🔥 공감순"], ["new","🕐 최신순"]];
+  return (
+    <div style={{display:"flex", gap:6, padding:"10px 20px 6px"}}>
+      {opts.map(([k, label]) => (
+        <button key={k} className="tap" onClick={() => onSort(k)} style={{
+          padding:"6px 12px", borderRadius:8, fontSize:12.5, fontWeight:600,
+          background: sort === k ? T.amberLight : "transparent",
+          color: sort === k ? T.amberDark : T.light,
+        }}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
+function StatusBadge({ status }) {
+  if (status !== "ordered") return null;
+  return (
+    <span className="pop" style={{
+      fontSize:11, fontWeight:700, color:T.green, background:T.greenLight,
+      padding:"3px 8px", borderRadius:6, marginLeft:8, whiteSpace:"nowrap",
+    }}>✓ 주문완료</span>
+  );
+}
+
+function RankBadge({ rank }) {
+  const medals = ["🥇","🥈","🥉"];
+  if (rank > 2) return null;
+  return <span style={{fontSize:16, marginRight:4}}>{medals[rank]}</span>;
+}
+
+function SnackCard({ item, rank, voted, mine, onVote, onToggleOrdered, onDelete, delay }) {
+  const cat = catOf(item.cat);
+  const [justVoted, setJustVoted] = useState(false);
+  const handleVote = () => {
+    if (!voted) setJustVoted(true);
+    onVote(item.id);
+  };
+  return (
+    <div className={delay < 4 ? `fu${delay || ""}`.replace("fu0","fu") : ""} style={{
+      background: item.status === "ordered" ? "#fbfaf7" : T.card,
+      borderRadius:T.r, padding:"16px 16px 14px", boxShadow:T.sh,
+      border:`1px solid ${T.border}`, opacity: item.status === "ordered" ? .82 : 1,
+    }}>
+      <div style={{display:"flex", gap:12}}>
+        <div style={{
+          width:46, height:46, borderRadius:12, background:T.amberLight, flexShrink:0,
+          display:"flex", alignItems:"center", justifyContent:"center", fontSize:24,
+        }}>{cat.emoji}</div>
+        <div style={{flex:1, minWidth:0}}>
+          <div style={{display:"flex", alignItems:"center", flexWrap:"wrap"}}>
+            <RankBadge rank={rank}/>
+            <span style={{fontSize:15.5, fontWeight:700, color:T.text}}>{item.name}</span>
+            <StatusBadge status={item.status}/>
+          </div>
+          {item.reason && (
+            <div style={{fontSize:13, color:T.mid, marginTop:4, lineHeight:1.5}}>
+              “{item.reason}”
+            </div>
+          )}
+          <div style={{fontSize:11.5, color:T.light, marginTop:6, display:"flex", gap:6, alignItems:"center"}}>
+            <span>🎭 {item.anon}</span>
+            <span>·</span>
+            <span>{timeAgo(item.ts)}</span>
+            <span>·</span>
+            <span>{cat.label}</span>
+          </div>
+        </div>
+        <button className="tap" onClick={handleVote} style={{
+          alignSelf:"flex-start", flexShrink:0, display:"flex", flexDirection:"column",
+          alignItems:"center", gap:2, padding:"8px 10px", borderRadius:12,
+          background: voted ? "#fdeae4" : T.bg,
+          border:`1px solid ${voted ? "#f4c9bc" : T.border}`,
+          minWidth:52,
+        }}>
+          <span className={justVoted ? "heart-pop" : ""} style={{fontSize:17}}>
+            {voted ? "❤️" : "🤍"}
+          </span>
+          <span style={{fontSize:12.5, fontWeight:700, color: voted ? T.danger : T.mid}}>
+            {item.votes}
+          </span>
+        </button>
+      </div>
+      <div style={{display:"flex", gap:8, marginTop:10, justifyContent:"flex-end"}}>
+        <button className="tap" onClick={() => onToggleOrdered(item.id)} style={{
+          fontSize:11.5, fontWeight:600, padding:"5px 10px", borderRadius:8,
+          color: item.status === "ordered" ? T.light : T.green,
+          background: item.status === "ordered" ? T.bg : T.greenLight,
+        }}>
+          {item.status === "ordered" ? "↩ 주문 취소" : "🛒 주문 완료로 표시"}
+        </button>
+        {mine && (
+          <button className="tap" onClick={() => onDelete(item.id)} style={{
+            fontSize:11.5, fontWeight:600, padding:"5px 10px", borderRadius:8,
+            color:T.danger, background:"#fdeae4",
+          }}>삭제</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({ cat }) {
+  return (
+    <div className="fu" style={{textAlign:"center", padding:"56px 20px"}}>
+      <div style={{fontSize:44, marginBottom:12}}>🫙</div>
+      <div style={{fontSize:15, fontWeight:600, color:T.mid}}>
+        아직 신청된 간식이 없어요
+      </div>
+      <div style={{fontSize:13, color:T.light, marginTop:4}}>
+        {cat === "all" ? "첫 번째로 익명 신청을 남겨보세요!" : "이 카테고리에 첫 신청을 남겨보세요!"}
+      </div>
+    </div>
+  );
+}
+
+/* ── Add Sheet ──────────────────────────────────────────────────────────── */
+function AddSheet({ onClose, onSubmit }) {
+  const [name, setName] = useState("");
+  const [cat, setCat] = useState("snack");
+  const [reason, setReason] = useState("");
+  const anon = useMemo(randAnon, []);
+  const valid = name.trim().length > 0;
+
+  return (
+    <div style={{
+      position:"fixed", inset:0, zIndex:50, display:"flex", flexDirection:"column",
+      justifyContent:"flex-end",
+    }}>
+      <div className="page-enter" onClick={onClose} style={{
+        position:"absolute", inset:0, background:"rgba(46,38,32,.45)",
+      }}/>
+      <div className="sheet-up" style={{
+        position:"relative", background:T.card, borderRadius:"24px 24px 0 0",
+        padding:"20px 20px calc(24px + env(safe-area-inset-bottom))",
+        maxHeight:"88vh", overflowY:"auto",
+      }}>
+        <div style={{width:40, height:4, borderRadius:2, background:T.border, margin:"0 auto 18px"}}/>
+        <div style={{fontSize:18, fontWeight:700, color:T.text}}>익명 간식 신청 🤫</div>
+        <div style={{
+          marginTop:10, padding:"10px 14px", borderRadius:T.rS, background:T.amberLight,
+          fontSize:12.5, color:T.chocoDark, lineHeight:1.55,
+        }}>
+          이번 신청은 <b>“{anon}”</b> 이름으로 올라가요. 누가 신청했는지 아무도 몰라요!
+        </div>
+
+        <label style={{display:"block", fontSize:13, fontWeight:600, color:T.mid, margin:"18px 0 8px"}}>
+          간식 이름 <span style={{color:T.danger}}>*</span>
+        </label>
+        <input value={name} onChange={e => setName(e.target.value)} maxLength={40}
+          placeholder="예) 허니버터칩, 제로콜라, 귤 한 박스..."
+          style={{
+            width:"100%", padding:"13px 14px", borderRadius:T.rS, fontSize:15,
+            border:`1.5px solid ${T.border}`, background:T.bg, color:T.text,
+          }}/>
+
+        <label style={{display:"block", fontSize:13, fontWeight:600, color:T.mid, margin:"18px 0 8px"}}>
+          카테고리
+        </label>
+        <div style={{display:"flex", gap:8, flexWrap:"wrap"}}>
+          {CATEGORIES.filter(c => c.id !== "all").map(c => {
+            const on = cat === c.id;
+            return (
+              <button key={c.id} className="tap" onClick={() => setCat(c.id)} style={{
+                padding:"8px 13px", borderRadius:999, fontSize:13, fontWeight:600,
+                background: on ? T.choco : T.bg, color: on ? "#fff" : T.mid,
+                border:`1px solid ${on ? T.choco : T.border}`,
+              }}>{c.emoji} {c.label}</button>
+            );
+          })}
+        </div>
+
+        <label style={{display:"block", fontSize:13, fontWeight:600, color:T.mid, margin:"18px 0 8px"}}>
+          한마디 (선택)
+        </label>
+        <textarea value={reason} onChange={e => setReason(e.target.value)} maxLength={80} rows={2}
+          placeholder="왜 먹고 싶은지 살짝 어필해 보세요 (80자)"
+          style={{
+            width:"100%", padding:"13px 14px", borderRadius:T.rS, fontSize:14, lineHeight:1.5,
+            border:`1.5px solid ${T.border}`, background:T.bg, color:T.text,
+          }}/>
+
+        <button className="tap" disabled={!valid}
+          onClick={() => valid && onSubmit({ name: name.trim(), cat, reason: reason.trim(), anon })}
+          style={{
+            width:"100%", marginTop:20, padding:"15px", borderRadius:14,
+            fontSize:15.5, fontWeight:700, color:"#fff",
+            background: valid ? `linear-gradient(135deg, ${T.amber}, ${T.amberDark})` : "#d8d0c6",
+            boxShadow: valid ? "0 6px 18px rgba(245,166,35,.4)" : "none",
+            cursor: valid ? "pointer" : "default",
+          }}>
+          몰래 신청하기 🎭
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ── Toast ──────────────────────────────────────────────────────────────── */
+function Toast({ msg }) {
+  if (!msg) return null;
+  return (
+    <div style={{
+      position:"fixed", bottom:"calc(96px + env(safe-area-inset-bottom))", left:0, right:0,
+      zIndex:60, display:"flex", justifyContent:"center", padding:"0 24px",
+      pointerEvents:"none",
+    }}>
+      <div className="pop" style={{
+        background:T.chocoDark, color:"#fff", fontSize:13.5, fontWeight:600,
+        padding:"11px 18px", borderRadius:999, boxShadow:T.shMd, textAlign:"center",
+      }}>{msg}</div>
+    </div>
+  );
+}
+
+/* ── App ────────────────────────────────────────────────────────────────── */
+function App() {
+  const [state, setState] = useState(loadState);
+  const [cat, setCat] = useState("all");
+  const [sort, setSort] = useState("hot");
+  const [sheet, setSheet] = useState(false);
+  const [toast, setToast] = useState("");
+
+  useEffect(() => saveState(state), [state]);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 2200);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const { items, votedIds, myIds } = state;
+
+  const shown = useMemo(() => {
+    let list = items.filter(i => cat === "all" || i.cat === cat);
+    // 공감순: 대기 중인 신청이 먼저, 주문완료는 아래로
+    list = [...list].sort((a, b) => {
+      if (sort === "hot") {
+        const oa = a.status === "ordered" ? 1 : 0, ob = b.status === "ordered" ? 1 : 0;
+        return (oa - ob) || (b.votes - a.votes) || (b.ts - a.ts);
+      }
+      return b.ts - a.ts;
+    });
+    return list;
+  }, [items, cat, sort]);
+
+  // 공감순 상위 3개(전체 기준, 미주문만)에 메달 표시
+  const hotRank = useMemo(() => {
+    const top = [...items].filter(i => i.status !== "ordered")
+      .sort((a, b) => b.votes - a.votes).slice(0, 3);
+    const map = {};
+    top.forEach((i, idx) => { if (i.votes > 0) map[i.id] = idx; });
+    return map;
+  }, [items]);
+
+  const vote = id => {
+    const voted = votedIds.includes(id);
+    setState(s => ({
+      ...s,
+      items: s.items.map(i => i.id === id ? { ...i, votes: Math.max(0, i.votes + (voted ? -1 : 1)) } : i),
+      votedIds: voted ? s.votedIds.filter(v => v !== id) : [...s.votedIds, id],
+    }));
+  };
+
+  const toggleOrdered = id => {
+    setState(s => ({
+      ...s,
+      items: s.items.map(i => i.id === id
+        ? { ...i, status: i.status === "ordered" ? "open" : "ordered" } : i),
+    }));
+    const item = items.find(i => i.id === id);
+    if (item) setToast(item.status === "ordered" ? "주문 완료를 취소했어요" : "🛒 주문 완료로 표시했어요!");
+  };
+
+  const remove = id => {
+    setState(s => ({
+      ...s,
+      items: s.items.filter(i => i.id !== id),
+      myIds: s.myIds.filter(m => m !== id),
+      votedIds: s.votedIds.filter(v => v !== id),
+    }));
+    setToast("신청을 삭제했어요");
+  };
+
+  const submit = ({ name, cat: c, reason, anon }) => {
+    const id = uid();
+    setState(s => ({
+      ...s,
+      items: [{ id, name, cat: c, reason, anon, votes: 0, status: "open", ts: Date.now() }, ...s.items],
+      myIds: [...s.myIds, id],
+    }));
+    setSheet(false);
+    setToast(`🎭 "${anon}" 이름으로 신청했어요!`);
+  };
+
+  const openCount = items.filter(i => i.status !== "ordered").length;
+
+  return (
+    <div style={{
+      maxWidth:480, margin:"0 auto", minHeight:"100%", background:T.bg,
+      display:"flex", flexDirection:"column", position:"relative",
+      boxShadow:"0 0 40px rgba(46,38,32,.1)",
+    }}>
+      <Header/>
+
+      <div style={{
+        display:"flex", gap:10, padding:"14px 20px 0",
+      }}>
+        {[
+          ["🗳️", `${openCount}개`, "대기 중인 신청"],
+          ["❤️", `${items.reduce((a, b) => a + b.votes, 0)}개`, "누적 공감"],
+          ["✅", `${items.filter(i => i.status === "ordered").length}개`, "주문 완료"],
+        ].map(([e, v, l], i) => (
+          <div key={l} className={`fu${i+1}`} style={{
+            flex:1, background:T.card, borderRadius:T.rS, padding:"12px 10px",
+            textAlign:"center", border:`1px solid ${T.border}`,
+          }}>
+            <div style={{fontSize:16}}>{e}</div>
+            <div style={{fontSize:15, fontWeight:700, color:T.text, marginTop:2}}>{v}</div>
+            <div style={{fontSize:10.5, color:T.light, marginTop:1}}>{l}</div>
+          </div>
+        ))}
+      </div>
+
+      <CategoryChips active={cat} onSelect={setCat}/>
+      <SortToggle sort={sort} onSort={setSort}/>
+
+      <div style={{
+        display:"flex", flexDirection:"column", gap:12,
+        padding:"6px 20px calc(120px + env(safe-area-inset-bottom))", flex:1,
+      }}>
+        {shown.length === 0
+          ? <EmptyState cat={cat}/>
+          : shown.map((item, i) => (
+              <SnackCard key={item.id} item={item} delay={Math.min(i, 3)}
+                rank={sort === "hot" && item.id in hotRank ? hotRank[item.id] : 99}
+                voted={votedIds.includes(item.id)}
+                mine={myIds.includes(item.id)}
+                onVote={vote} onToggleOrdered={toggleOrdered} onDelete={remove}/>
+            ))
+        }
+      </div>
+
+      <button className="tap" onClick={() => setSheet(true)} style={{
+        position:"fixed", bottom:"calc(24px + env(safe-area-inset-bottom))",
+        left:"50%", transform:"translateX(-50%)", zIndex:40,
+        display:"flex", alignItems:"center", gap:8,
+        padding:"15px 26px", borderRadius:999, fontSize:15.5, fontWeight:700, color:"#fff",
+        background:`linear-gradient(135deg, ${T.amber}, ${T.amberDark})`,
+        boxShadow:"0 8px 24px rgba(245,166,35,.45)",
+      }}>
+        <span style={{fontSize:18}}>🎭</span> 익명으로 신청하기
+      </button>
+
+      {sheet && <AddSheet onClose={() => setSheet(false)} onSubmit={submit}/>}
+      <Toast msg={toast}/>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
